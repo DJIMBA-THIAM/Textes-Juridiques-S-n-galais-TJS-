@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Textes fondamentaux du Sénégal</title>
+<meta name="claude:search" content="Prototype d'application mobile pour consulter la Constitution du Sénégal et le Règlement intérieur de l'Assemblée nationale. On choisit un texte, on parcourt ses articles par thème ou on cherche un article par son numéro.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b6b45">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#f6f5f0;--card:#fff;--ink:#17211c;--mute:#626b65;--line:#dedcd2;--acc:#0b6b45;--warn:#fff1c2;--warnink:#5c4500}
+@media (prefers-color-scheme:dark){:root{--bg:#111613;--card:#1a211d;--ink:#eaf0ec;--mute:#9ba79f;--line:#2e3832;--acc:#5fc394;--warn:#3a3012;--warnink:#f1d98a}}
+*{box-sizing:border-box}body{margin:0 auto;max-width:560px;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif;padding:0 16px 40px}
+button,input{font:inherit;color:inherit}button{cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>h1{font-size:1.35rem;margin:20px 0 4px}.demo{background:var(--warn);color:var(--warnink);border-radius:8px;padding:8px 12px;font-size:.85rem}</style>
+<h1>Textes fondamentaux</h1>
+<p class="demo" id="version">Chargement des textes…</p>
+
+<style>.tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px 0}.tabs button{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;font-weight:600}.tabs button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+.search{display:flex;gap:8px}.search input{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}.search button{background:var(--acc);color:var(--bg);border:0;border-radius:10px;padding:0 16px}
+#msg{color:var(--mute);min-height:1.4em;margin:6px 0;font-size:.9rem}</style>
+<div class="tabs" role="group" aria-label="Choisir un texte"></div>
+<form class="search" id="f">
+<input id="q" placeholder="Numéro d'article (ex. 3 ou 25-1)" aria-label="Numéro d'article">
+<button>Chercher</button>
+</form>
+<p id="msg" role="status"></p>
+
+<style>details{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:8px}summary{padding:12px;font-weight:600}summary span{color:var(--mute);font-weight:400;font-size:.85rem}
+.art{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:11px 12px}
+article{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}article h2{margin:0;color:var(--acc);font-size:1.2rem}article small{color:var(--mute)}article p{margin:.7em 0}article p.note{color:var(--mute);font-size:.8rem;border-left:3px solid var(--line);padding-left:8px}article .demo{margin-top:10px}h3{font-size:.8rem;color:var(--mute);text-transform:uppercase;margin:18px 0 6px}
+.nav{display:flex;gap:8px;justify-content:space-between;margin-top:10px}.nav button{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px}.nav button:disabled{opacity:.4}</style>
+<main id="view"></main>
+
+<script>
+let DOCS = null;
+let state = {doc:"c", art:null};
+const $ = id => document.getElementById(id);
+const all = () => DOCS[state.doc].themes.flatMap(t=>t.articles.map(a=>({...a,theme:t.titre})));
+const label = n => n==="préambule" ? "Préambule" : n==="1" ? "Article premier" : "Article "+n;
+const el = (tag,text,cls) => {const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+
+function show(num){ state.art=num; $("msg").textContent=""; render(); scrollTo(0,0); }
+
+function render(){
+  const view=$("view"); view.replaceChildren();
+  if(!DOCS) return;
+  if(!DOCS[state.doc]) state.doc=Object.keys(DOCS)[0];
+  const tabs=document.querySelector(".tabs");
+  tabs.replaceChildren(...Object.entries(DOCS).map(([id,d])=>{const b=el("button",d.nom);b.type="button";b.setAttribute("aria-pressed",id===state.doc);b.onclick=()=>{state.doc=id;$("q").value="";show(null)};return b}));
+  $("version").textContent=DOCS[state.doc].version+(state.doc==="c"?" Les articles marqués ⚠ ne sont plus à jour.":"");
+  const list=all(), i=list.findIndex(a=>a.num===state.art);
+  if(i<0){
+    let groupe="";
+    DOCS[state.doc].themes.forEach(t=>{
+      if(t.groupe&&t.groupe!==groupe){groupe=t.groupe;view.append(el("h3",groupe))}
+      const d=el("details"), s=el("summary",t.titre+" ");
+      s.append(el("span","· "+t.articles.length+(t.articles.length>1?" articles":" article"))); d.append(s);
+      t.articles.forEach(a=>{const b=el("button",label(a.num)+(a.alerte?"  ⚠":""),"art");b.onclick=()=>show(a.num);d.append(b)});
+      view.append(d);
+    });
+    return;
+  }
+  const a=list[i], card=el("article");
+  card.append(el("small",DOCS[state.doc].nom+" · "+a.theme), el("h2",label(a.num)));
+  if(a.alerte) card.append(el("div","⚠ "+a.alerte,"demo"));
+  a.p.forEach(([txt,note])=>card.append(el("p",txt,note?"note":"")));
+  const nav=el("div",null,"nav");
+  [["‹ Précédent",list[i-1]?.num],["Thèmes",null],["Suivant ›",list[i+1]?.num]].forEach(([txt,n],k)=>{
+    const b=el("button",txt); b.disabled=k!==1&&!n; b.onclick=()=>show(n??null); nav.append(b);
+  });
+  view.append(card,nav);
+}
+
+$("f").onsubmit=e=>{
+  e.preventDefault();
+  const q=$("q").value.trim().toLowerCase().replace(/^art(icle|\.)?\s*/,"").replace(/^(premier|1er)$/,"1").replace(/^preambule$/,"préambule").replace(/(\d)\s*[- .]\s*(\d)$/,"$1-$2");
+  if(!DOCS) return;
+  if(!q){show(null);return}
+  if(all().some(a=>a.num===q)) show(q);
+  else $("msg").textContent="Aucun article « "+q+" » dans ce texte.";
+};
+
+const start = d => { if(d&&d.doc){state=d} render();
+  fetch("data.json").then(r=>{if(!r.ok) throw 0;return r.json()}).then(j=>{DOCS=j;render()})
+    .catch(()=>{$("version").textContent="Les textes n'ont pas pu être chargés. Rechargez la page."}) };
+window.claude?.hot?.snapshot(()=>state);
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
+</script>
+<script>if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");</script>
+</body>
+</html>
